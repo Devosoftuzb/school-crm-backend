@@ -24,8 +24,30 @@ const start = async () => {
       res.on('finish', () => {
         const endTime = Date.now();
         const responseTime = endTime - startTime;
+
+        let userInfo = 'anon';
+        try {
+          if (req.user) {
+            userInfo = `user#${req.user.id ?? req.user.sub ?? '?'}(${req.user.role ?? req.user.login ?? '?'})`;
+          } else {
+            const authHeader = req.headers['authorization'];
+            if (authHeader?.startsWith('Bearer ')) {
+              const token = authHeader.split(' ')[1];
+              const payloadBase64 = token.split('.')[1];
+              if (payloadBase64) {
+                const payload = JSON.parse(
+                  Buffer.from(payloadBase64, 'base64').toString('utf8'),
+                );
+                userInfo = `user#${payload.sub ?? payload.id ?? '?'}(${payload.role ?? '?'})[unverified]`;
+              }
+            }
+          }
+        } catch {
+          userInfo = 'invalid-token';
+        }
+
         console.log(
-          `${req.method} ${req.originalUrl} ${res.statusCode}, ${responseTime}ms`,
+          `${req.method} ${req.originalUrl} ${res.statusCode}, ${responseTime}ms | ${userInfo} | IP: ${req.ip}`,
         );
       });
       next();
