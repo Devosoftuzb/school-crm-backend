@@ -8,6 +8,8 @@ const start = async () => {
   try {
     const app = await NestFactory.create(AppModule, { cors: true });
 
+    app.getHttpAdapter().getInstance().set('trust proxy', true);
+
     app.enableCors({
       origin: true,
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
@@ -46,8 +48,15 @@ const start = async () => {
           userInfo = 'invalid-token';
         }
 
+        // Real client IP: avval x-forwarded-for (Nginx qo'yadi), bo'lmasa req.ip
+        const realIp =
+          (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ||
+          req.ip;
+
+        const timestamp = new Date().toISOString();
+
         console.log(
-          `${req.method} ${req.originalUrl} ${res.statusCode}, ${responseTime}ms | ${userInfo} | IP: ${req.ip}`,
+          `[${timestamp}] ${req.method} ${req.originalUrl} ${res.statusCode}, ${responseTime}ms | ${userInfo} | IP: ${realIp}`,
         );
       });
       next();
@@ -61,8 +70,6 @@ const start = async () => {
 
     app.useGlobalPipes(
       new ValidationPipe({
-        // whitelist: true,
-        // forbidNonWhitelisted: true,
         transform: true,
       }),
     );
