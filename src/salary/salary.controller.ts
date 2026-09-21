@@ -23,7 +23,6 @@ import { Response } from 'express';
 
 @ApiTags('Salary')
 @Controller('salary')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class SalaryController {
   constructor(private readonly salaryService: SalaryService) {}
@@ -40,7 +39,6 @@ export class SalaryController {
   @ApiOperation({ summary: 'Export excel by salary' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('excel/:school_id')
   async excelSalary(
     @Param('school_id') school_id: string,

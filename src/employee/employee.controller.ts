@@ -20,6 +20,7 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { ResetPasswordDto } from './dto/resertPassword.dto';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Employee')
 @Controller('employee')
@@ -27,6 +28,7 @@ export class EmployeeController {
   constructor(private readonly employeeService: EmployeeService) {}
 
   @ApiOperation({ summary: 'View all employees by school ID. Web' })
+  @Public()
   @Get('/web')
   findAllWeb() {
     return this.employeeService.findAllWeb();
@@ -34,7 +36,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Create a new employee' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Post()
@@ -46,7 +47,6 @@ export class EmployeeController {
   @ApiOperation({ summary: 'Employee view all by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('add/:school_id')
   findAdd(@Param('school_id') school_id: string) {
     return this.employeeService.findAdd(+school_id);
@@ -54,7 +54,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'View employees by school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Get(':school_id')
@@ -64,7 +63,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Paginate employees by school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Get(':school_id/:role/page')
@@ -78,7 +76,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'View employee by ID and school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
   @Get(':school_id/:id')
@@ -88,7 +85,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'View employee by ID and school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
   @Get(':school_id/:id/not')
@@ -98,7 +94,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Update employee by ID and school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
   @Put(':school_id/:id')
@@ -112,7 +107,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Remove employee by ID and school ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':school_id/:id')
@@ -122,7 +116,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Change password employee' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator', 'teacher')
   @Post('change-password/:school_id/:id')
@@ -140,7 +133,6 @@ export class EmployeeController {
 
   @Version('1')
   @ApiOperation({ summary: 'Reset password employee' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Post('reset-password/:school_id/:id')
@@ -160,7 +152,6 @@ export class EmployeeController {
   @ApiOperation({ summary: 'Search employee by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('search/:school_id/:role/:name')
   searchName(
     @Param('school_id') school_id: string,

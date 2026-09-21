@@ -21,14 +21,13 @@ import { Roles } from 'src/common/decorators/roles-auth-decorator';
 
 @ApiTags('Option')
 @Controller('option')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class OptionController {
   constructor(private readonly optionService: OptionService) {}
 
   @Version('1')
   @ApiOperation({ summary: 'Option remove by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':id')

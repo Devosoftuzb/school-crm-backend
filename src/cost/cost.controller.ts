@@ -23,7 +23,6 @@ import { Response } from 'express';
 
 @ApiTags('Cost')
 @Controller('cost')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class CostController {
   constructor(private readonly costService: CostService) {}
@@ -40,7 +39,7 @@ export class CostController {
   @ApiOperation({ summary: 'Export excel by cost' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('excel/:school_id')
   async excelCostHistory(
     @Param('school_id') school_id: string,

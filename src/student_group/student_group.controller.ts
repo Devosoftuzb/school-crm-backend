@@ -18,7 +18,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 
 @ApiTags('Student Group')
 @Controller('student-group')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class StudentGroupController {
   constructor(private readonly studentGroupService: StudentGroupService) {}

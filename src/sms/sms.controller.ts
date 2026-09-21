@@ -13,7 +13,6 @@ import {
 
 @ApiTags('Sms')
 @Controller('sms')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class SmsController {
   constructor(private readonly smsService: SmsService) {}

@@ -21,7 +21,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 
 @ApiTags('Payment Method')
 @Controller('payment-method')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class PaymentMethodController {
   constructor(private readonly paymentMethodService: PaymentMethodService) {}

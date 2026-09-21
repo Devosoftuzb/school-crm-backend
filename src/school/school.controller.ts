@@ -25,7 +25,6 @@ import { ImageValidationPipe } from 'src/common/pipes/image-validation.pipe';
 
 @ApiTags('School')
 @Controller('school')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class SchoolController {
   constructor(private readonly schoolService: SchoolService) {}
@@ -99,7 +98,7 @@ export class SchoolController {
   @ApiOperation({ summary: 'Search user by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('search/:name')
   searchName(@Param('name') name: string) {
     return this.schoolService.searchName(name);

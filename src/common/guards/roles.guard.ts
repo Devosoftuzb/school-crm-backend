@@ -3,68 +3,47 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
-import { Observable } from 'rxjs';
 import { ROLES_KEY } from 'src/common/decorators/roles-auth-decorator';
+import { IS_PUBLIC_KEY } from 'src/common/decorators/public.decorator';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { hasRequiredRole } from 'src/common/utils/role.utils';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly jwtAuthGuard: JwtAuthGuard,
     private readonly reflector: Reflector,
   ) {}
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
+  canActivate(context: ExecutionContext): boolean {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true; // token umuman tekshirilmaydi
+    }
+
+    const req = context.switchToHttp().getRequest();
+    const user = this.jwtAuthGuard.extractAndVerifyUser(req);
+    req.user = user;
+
     const requiredRoles = this.reflector.getAllAndOverride<string[]>(
       ROLES_KEY,
       [context.getHandler(), context.getClass()],
     );
 
-    if (!requiredRoles) {
+    if (!requiredRoles || requiredRoles.length === 0) {
       return true;
     }
 
-    const req = context.switchToHttp().getRequest();
-    const authHeader = req.headers.authorization;
+    const allowed = hasRequiredRole(user.role, requiredRoles);
 
-    if (!authHeader) {
-      throw new UnauthorizedException({
-        message: 'Authorization header missing',
-      });
-    }
-
-    const [bearer, token] = authHeader.split(' ');
-
-    if (bearer !== 'Bearer' || !token) {
-      throw new UnauthorizedException({
-        message: 'Invalid token format',
-      });
-    }
-
-    let user: any;
-    try {
-      user = this.jwtService.verify(token, {
-        secret: process.env.REFRESH_TOKEN_KEY,
-      });
-    } catch (error) {
-      throw new UnauthorizedException({
-        message: 'Invalid or expired token',
-      });
-    }
-
-    req.user = user;
-
-    const hasRole = requiredRoles.some((role) => user.role.includes(role));
-
-    if (!hasRole) {
-      throw new ForbiddenException({
-        message: 'You are not allowed',
-      });
+    if (!allowed) {
+      throw new ForbiddenException({ message: 'You are not allowed' });
     }
 
     return true;

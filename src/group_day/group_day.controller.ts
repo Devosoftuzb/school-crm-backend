@@ -8,7 +8,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 
 @ApiTags('Group Day')
 @Controller('group-day')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class GroupDayController {
   constructor(private readonly groupDayService: GroupDayService) {}

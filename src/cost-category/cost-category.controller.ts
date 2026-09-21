@@ -21,7 +21,6 @@ import { Roles } from 'src/common/decorators/roles-auth-decorator';
 
 @ApiTags('Cost Category')
 @Controller('cost-category')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class CostCategoryController {
   constructor(private readonly costCategoryService: CostCategoryService) {}

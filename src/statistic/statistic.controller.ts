@@ -17,7 +17,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 
 @ApiTags('Statistic')
 @Controller('statistic')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class StatisticController {
   constructor(private readonly statisticService: StatisticService) {}

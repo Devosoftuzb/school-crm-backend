@@ -16,7 +16,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Bot Notify')
 @Controller('bot')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class BotController {
   constructor(private readonly botService: BotService) {}

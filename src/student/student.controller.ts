@@ -22,7 +22,6 @@ import { ArchiveStudentDto } from './dto/archive-student.dto';
 
 @ApiTags('Student')
 @Controller('student')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class StudentController {
   constructor(private readonly studentService: StudentService) {}
@@ -130,7 +129,7 @@ export class StudentController {
   @ApiOperation({ summary: 'Search student by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('search/:school_id/:name')
   searchName(
     @Param('school_id') school_id: string,
@@ -143,7 +142,7 @@ export class StudentController {
   @ApiOperation({ summary: 'Search student by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('search-teacher/:school_id/:teacher_id/:name')
   searchNameTeacher(
     @Param('school_id') school_id: string,
@@ -157,7 +156,7 @@ export class StudentController {
   @ApiOperation({ summary: 'Search student by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('search-archive/:school_id/:name')
   searchNameArchive(
     @Param('school_id') school_id: string,

@@ -22,7 +22,6 @@ import { UpdateGroupDto } from './dto/update-group.dto';
 @ApiTags('Group')
 @Controller('group')
 @ApiBearerAuth('access-token')
-@UseGuards(RolesGuard, JwtAuthGuard)
 export class GroupController {
   constructor(private readonly groupService: GroupService) {}
 
@@ -136,7 +135,6 @@ export class GroupController {
   @ApiOperation({ summary: 'Search group by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('search/:school_id/:name')
   searchName(
     @Param('school_id') school_id: string,

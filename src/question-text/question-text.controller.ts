@@ -17,6 +17,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles-auth-decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Question Text')
 @Controller('question-text')
@@ -25,7 +26,6 @@ export class QuestionTextController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question text create' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Post()
@@ -35,6 +35,7 @@ export class QuestionTextController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question text view all' })
+  @Public()
   @Get('getTestId/:test_id')
   findAll(@Param('test_id') test_id: string) {
     return this.questionTextService.findAll(+test_id);
@@ -42,7 +43,6 @@ export class QuestionTextController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question text remove by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':id')

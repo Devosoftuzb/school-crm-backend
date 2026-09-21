@@ -18,6 +18,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/common/decorators/roles-auth-decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('test')
 @Controller('test')
@@ -26,7 +27,6 @@ export class TestController {
 
   @Version('1')
   @ApiOperation({ summary: 'Test create' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Post()
@@ -35,6 +35,7 @@ export class TestController {
   }
 
   @ApiOperation({ summary: 'Test view all by school ID' })
+  @Public()
   @Get('getSchoolId/:school_id')
   findAll(@Param('school_id') school_id: string) {
     return this.testService.findAll(+school_id);
@@ -42,7 +43,6 @@ export class TestController {
 
   @Version('1')
   @ApiOperation({ summary: 'Test paginate' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
   @Get(':school_id/page')
@@ -52,6 +52,7 @@ export class TestController {
 
   @Version('1')
   @ApiOperation({ summary: 'Test view by ID' })
+  @Public()
   @Get('not/:id')
   findOneNot(@Param('id') id: string) {
     return this.testService.findOneNot(+id);
@@ -59,6 +60,7 @@ export class TestController {
 
 
   @ApiOperation({ summary: 'Test view by ID' })
+  @Public()
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.testService.findOne(+id);
@@ -66,7 +68,6 @@ export class TestController {
 
   @Version('1')
   @ApiOperation({ summary: 'Test update by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Put(':id')
@@ -76,7 +77,6 @@ export class TestController {
 
   @Version('1')
   @ApiOperation({ summary: 'Test remove by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':id')
@@ -88,7 +88,6 @@ export class TestController {
   @ApiOperation({ summary: 'Search test by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('search/:school_id/:name')
   searchName(
     @Param('school_id') school_id: string,

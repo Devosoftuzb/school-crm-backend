@@ -23,6 +23,7 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { Roles } from 'src/common/decorators/roles-auth-decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageValidationPipe } from 'src/common/pipes/image-validation.pipe';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Questions')
 @Controller('questions')
@@ -31,7 +32,6 @@ export class QuestionsController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question create' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @UseInterceptors(FileInterceptor('file'))
@@ -50,6 +50,7 @@ export class QuestionsController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question view all' })
+  @Public()
   @Get('all/:test_id')
   findAll(@Param('test_id') test_id: string) {
     return this.questionsService.findAll(+test_id);
@@ -57,6 +58,7 @@ export class QuestionsController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question view by ID' })
+  @Public()
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.questionsService.findOne(+id);
@@ -64,7 +66,6 @@ export class QuestionsController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question update' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @UseInterceptors(FileInterceptor('file'))
@@ -90,7 +91,6 @@ export class QuestionsController {
 
   @Version('1')
   @ApiOperation({ summary: 'Question remove by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':id')

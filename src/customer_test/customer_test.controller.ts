@@ -18,6 +18,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { Roles } from 'src/common/decorators/roles-auth-decorator';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Customer Test')
 @Controller('customer-test')
@@ -25,6 +26,7 @@ export class CustomerTestController {
   constructor(private readonly customerTestService: CustomerTestService) {}
 
   @ApiOperation({ summary: 'CustomerTest create' })
+  @Public()
   @Post()
   create(@Body() createCustomerTestDto: CreateCustomerTestDto) {
     return this.customerTestService.create(createCustomerTestDto);
@@ -32,6 +34,7 @@ export class CustomerTestController {
 
   @Version('1')
   @ApiOperation({ summary: 'CustomerTest paginate' })
+  @Public()
   @Get(':school_id/page')
   paginate(@Param('school_id') school_id: string, @Query('page') page: number) {
     return this.customerTestService.paginate(+school_id, page);
@@ -39,6 +42,7 @@ export class CustomerTestController {
 
   @Version('1')
   @ApiOperation({ summary: 'CustomerTest view by ID' })
+  @Public()
   @Get('note/:id')
   findNote(@Param('id') id: string) {
     return this.customerTestService.findNote(+id);
@@ -46,6 +50,7 @@ export class CustomerTestController {
 
   @Version('1')
   @ApiOperation({ summary: 'CustomerTest view by ID' })
+  @Public()
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.customerTestService.findOne(+id);
@@ -53,7 +58,6 @@ export class CustomerTestController {
 
   @Version('1')
   @ApiOperation({ summary: 'CustomerTest update by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Put(':id')
@@ -66,7 +70,6 @@ export class CustomerTestController {
 
   @Version('1')
   @ApiOperation({ summary: 'CustomerTest remove by ID' })
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
   @Delete(':id')
@@ -78,7 +81,6 @@ export class CustomerTestController {
   @ApiOperation({ summary: 'Search customer by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('search/:school_id/:name')
   searchName(
     @Param('school_id') school_id: string,

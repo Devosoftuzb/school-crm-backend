@@ -28,7 +28,6 @@ export class AttendanceController {
   @ApiOperation({ summary: 'Attendance create' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Post()
   saveAttendance(@Body() createAttendanceDto: CreateAttendanceDto) {
     return this.attendanceService.saveAttendance(createAttendanceDto);
@@ -58,7 +57,6 @@ export class AttendanceController {
   @ApiOperation({ summary: 'Attendance view by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('group/:school_id/:group_id')
   findGroupStudent(
     @Param('school_id') school_id: string,
@@ -71,7 +69,6 @@ export class AttendanceController {
   @ApiOperation({ summary: 'Attendance remove by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Delete(':school_id/:group_id/:student_id')
   remove(
     @Param('group_id') group_id: string,

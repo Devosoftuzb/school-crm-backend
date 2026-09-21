@@ -22,7 +22,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 @ApiTags('Social Media')
 @Controller('social-media')
 @ApiBearerAuth('access-token')
-@UseGuards(RolesGuard, JwtAuthGuard)
 export class SocialMediaController {
   constructor(private readonly socialMediaService: SocialMediaService) {}
 

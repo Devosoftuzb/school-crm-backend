@@ -26,7 +26,6 @@ import { ExcelTeacherHistoryDto } from './dto/excel-teacher-history.dto';
 
 @ApiTags('Payment')
 @Controller('payment')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class PaymentController {
   constructor(private readonly paymentService: PaymentService) {}
@@ -43,7 +42,6 @@ export class PaymentController {
   @ApiOperation({ summary: 'Get debtor history' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('history/debtor')
   async getDebtors(
     @Query('school_id') school_id: string,
@@ -171,7 +169,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Attendance view by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('group/:school_id/:group_id')
   findGroupStudent(
     @Param('school_id') school_id: string,
@@ -184,7 +182,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Attendance view by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('student/:school_id/:student_id')
   findStudentGroup(
     @Param('school_id') school_id: string,
@@ -197,7 +195,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'History view' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator', 'teacher')
-  @UseGuards(RolesGuard, JwtAuthGuard)
+
   @Get('history')
   async findHistory(
     @Query('school_id') school_id: string,

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { JwtModule } from '@nestjs/jwt';
+import { APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { SchoolModule } from './school/school.module';
@@ -63,6 +64,8 @@ import { Salary } from './salary/models/salary.model';
 import { CostCategoryModule } from './cost-category/cost-category.module';
 import { CostCategory } from './cost-category/models/cost-category.model';
 import { BotModule } from './bot/bot.module';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
 
 @Module({
   imports: [
@@ -142,9 +145,15 @@ import { BotModule } from './bot/bot.module';
     CostModule,
     SalaryModule,
     CostCategoryModule,
-    BotModule
+    BotModule,
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    JwtAuthGuard,
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}

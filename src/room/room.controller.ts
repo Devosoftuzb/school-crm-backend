@@ -21,7 +21,6 @@ import { UpdateRoomDto } from './dto/update-room.dto';
 
 @ApiTags('Room')
 @Controller('room')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class RoomController {
   constructor(private readonly roomService: RoomService) {}

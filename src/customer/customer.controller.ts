@@ -20,6 +20,7 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { CreateWebCustomerDto } from './dto/create-web-customer.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Customer')
 @Controller('customer')
@@ -30,7 +31,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Create a new customer' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Post()
   create(@Body() createCustomerDto: CreateCustomerDto) {
     return this.customerService.create(createCustomerDto);
@@ -40,7 +40,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'View a customer by ID and school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get(':school_id/:id')
   findOne(@Param('id') id: string, @Param('school_id') school_id: string) {
     return this.customerService.findOne(+id, +school_id);
@@ -50,7 +49,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Update a customer by ID and school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Put(':school_id/:id')
   update(
     @Param('id') id: string,
@@ -64,13 +62,13 @@ export class CustomerController {
   @ApiOperation({ summary: 'Remove a customer by ID and school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Delete(':school_id/:id')
   remove(@Param('id') id: string, @Param('school_id') school_id: string) {
     return this.customerService.remove(+id, +school_id);
   }
 
   @ApiOperation({ summary: 'Login customer' })
+  @Public()
   @Post('/login')
   createWeb(@Body() createWebCustomerDto: CreateWebCustomerDto) {
     return this.customerService.createWeb(createWebCustomerDto);
@@ -80,7 +78,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Customer history month view by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('year/:school_id/:year/page')
   findYearHistory(
     @Param('school_id') school_id: string,
@@ -94,7 +91,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Customer history month view by ID by school ID' })
   @ApiBearerAuth('access-token')
   @Roles('owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('month/:school_id/:year/:month/page')
   findMonthHistory(
     @Param('school_id') school_id: string,
@@ -114,7 +110,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Search customer by name' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get('search/:school_id/:name')
   searchName(
     @Param('school_id') school_id: string,
@@ -127,7 +122,6 @@ export class CustomerController {
   @ApiOperation({ summary: 'Update a customer by ID and school ID' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Put('status/:school_id/:id')
   updateStatus(
     @Param('id') id: string,

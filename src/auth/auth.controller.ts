@@ -12,6 +12,7 @@ import { Response } from 'express';
 import { LoginDto } from './dto/login.dto';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CookieGetter } from 'src/common/decorators/cookieGetter.decorator';
+import { Public } from 'src/common/decorators/public.decorator';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -20,6 +21,7 @@ export class AuthController {
 
   @Version('1')
   @ApiOperation({ summary: 'User login' })
+  @Public()
   @Post('login')
   async login(
     @Body() loginDto: LoginDto,
@@ -32,6 +34,7 @@ export class AuthController {
   @Version('1')
   @ApiOperation({ summary: 'User logout' })
   @HttpCode(HttpStatus.OK)
+  @Public()
   @Post('logout')
   async logout(
     @CookieGetter('refresh_token') refreshToken: string,
@@ -44,6 +47,7 @@ export class AuthController {
 
   @Version('1')
   @ApiOperation({ summary: 'User refresh token generate' })
+  @Public()
   @Post('refresh')
   async refreshToken(@Body() body: any, @Res() res: Response) {
     const { userId, refreshToken } = body;

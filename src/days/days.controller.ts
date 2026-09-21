@@ -19,7 +19,6 @@ export class DaysController {
   @ApiOperation({ summary: 'Days view all' })
   @ApiBearerAuth('access-token')
   @Roles('superadmin', 'admin', 'owner', 'administrator')
-  @UseGuards(RolesGuard, JwtAuthGuard)
   @Get()
   findAll() {
     return this.daysService.findAll();

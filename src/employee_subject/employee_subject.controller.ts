@@ -18,7 +18,6 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 
 @ApiTags('Employee Subject')
 @Controller('employee-subject')
-@UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class EmployeeSubjectController {
   constructor(
