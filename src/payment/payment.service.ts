@@ -104,31 +104,47 @@ export class PaymentService {
           `${Number(payment.discountSum).toLocaleString('uz-UZ')} so'm`,
         );
       }
-      discountText = `🎁 Chegirma: *${parts.join(' + ')}*\n`;
+      discountText = `🎁 Chegirma: <b>${parts.join(' + ')}</b>\n`;
     }
 
-    await fetch(telegramApi, {
+    const esc = (v: unknown) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const sum = (n: number) => `${n.toLocaleString('uz-UZ')} so'm`;
+
+    const text =
+      `✅ <b>Farzandingiz to'lov qildi!</b>\n\n` +
+      `📋 <b>To'lov tafsiloti:</b>\n\n` +
+      `👤 O'quvchi: <b>${esc(student.full_name)}</b>\n` +
+      (group ? `📚 Guruh: <b>${esc(group.name)}</b>\n` : '') +
+      `🏷 Guruh narxi: <b>${sum(groupPrice)}</b>\n` +
+      discountText +
+      (discountText
+        ? `💵 Chegirmadan keyin: <b>${sum(discountedPrice)}</b>\n`
+        : '') +
+      `💰 To'langan summa: <b>${sum(paidPrice)}</b>\n` +
+      `📅 Oy: <b>${esc(monthName)} ${esc(payment.year)}</b>\n` +
+      `💳 To'lov turi: <b>${esc(payment.method)}</b>\n` +
+      (payment.description ? `📝 Izoh: ${esc(payment.description)}\n` : '');
+
+    const res = await fetch(telegramApi, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: student.parent_chat_id,
-        parse_mode: 'Markdown',
-        text:
-          `✅ *Farzandingiz to'lov qildi!*\n\n` +
-          `📋 *To'lov tafsiloti:*\n\n` +
-          `👤 O'quvchi: *${student.full_name}*\n` +
-          (group ? `📚 Guruh: *${group.name}*\n` : '') +
-          `🏷 Guruh narxi: *${groupPrice.toLocaleString('uz-UZ')} so'm*\n` +
-          discountText +
-          (discountText
-            ? `💵 Chegirmadan keyin: *${discountedPrice.toLocaleString('uz-UZ')} so'm*\n`
-            : '') +
-          `💰 To'langan summa: *${paidPrice.toLocaleString('uz-UZ')} so'm*\n` +
-          `📅 Oy: *${monthName} ${payment.year}*\n` +
-          `💳 To'lov turi: *${payment.method}*\n` +
-          (payment.description ? `📝 Izoh: ${payment.description}\n` : ''),
+        parse_mode: 'HTML',
+        text,
       }),
     });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(
+        `Telegram ${res.status} (student ${student.id}): ${body}`,
+      );
+    }
   }
 
   async findOne(id: number, school_id: number) {
