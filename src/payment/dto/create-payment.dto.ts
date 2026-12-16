@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreatePaymentDto {
   @ApiProperty({ example: 1, description: 'School ID' })
@@ -47,4 +47,21 @@ export class CreatePaymentDto {
 
   @ApiProperty({ example: 'Description', description: 'Payment description' })
   description: string;
+
+  @ApiPropertyOptional({
+    example: 'Oylik kechikdi',
+    description: "To'lov to'liq bo'lmasa majburiy: kam to'lash sababi",
+  })
+  @IsOptional()
+  @IsString()
+  debt_reason?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-25',
+    description:
+      "To'lov to'liq bo'lmasa majburiy: qolgan qismi to'lanadigan sana (YYYY-MM-DD, ertadan boshlab)",
+  })
+  @IsOptional()
+  @IsString()
+  debt_due_date?: string;
 }

@@ -26,6 +26,7 @@ import { PaymentModule } from './payment/payment.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { PaymentMethod } from './payment_method/models/payment_method.model';
 import { Payment } from './payment/models/payment.model';
+import { PaymentPromise } from './payment/models/payment-promise.model';
 import { Attendance } from './attendance/models/attendance.model';
 import { EmployeeModule } from './employee/employee.module';
 import { EmployeeGroupModule } from './employee_group/employee_group.module';
@@ -88,6 +89,7 @@ import { StudentAttendance } from './student_attendance/models/student_attendanc
         StudentGroup,
         PaymentMethod,
         Payment,
+        PaymentPromise,
         Attendance,
         Employee,
         EmployeeGroup,

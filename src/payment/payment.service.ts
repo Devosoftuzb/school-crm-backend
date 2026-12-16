@@ -6,13 +6,27 @@ import { Payment } from './models/payment.model';
 import { Student } from 'src/student/models/student.model';
 import { Group } from 'src/group/models/group.model';
 import { Employee } from 'src/employee/models/employee.model';
-import { Op, literal } from 'sequelize';
+import { Op, Transaction, literal } from 'sequelize';
 import { EmployeeGroup } from 'src/employee_group/models/employee_group.model';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
 import * as XLSX from 'xlsx';
 import { Response } from 'express';
 import { StatisticService } from 'src/statistic/statistic.service';
 import { ConfigService } from '@nestjs/config';
+import { PaymentPromise } from './models/payment-promise.model';
+import {
+  calcRemainingDebt,
+  isValidDateOnly,
+  tashkentNow,
+} from './payment-debt.util';
+
+type DebtKey = {
+  school_id: number;
+  student_id: number;
+  group_id: number;
+  year: string;
+  month: string;
+};
 
 @Injectable()
 export class PaymentService {
@@ -21,6 +35,7 @@ export class PaymentService {
     @InjectModel(Student) private repoStudent: typeof Student,
     @InjectModel(Group) private repoGroup: typeof Group,
     @InjectModel(Employee) private repoEmployee: typeof Employee,
+    @InjectModel(PaymentPromise) private repoPromise: typeof PaymentPromise,
     private statistic: StatisticService,
     private readonly configService: ConfigService,
   ) {}
@@ -40,7 +55,24 @@ export class PaymentService {
       );
     }
 
-    const payment = await this.repo.create(createPaymentDto);
+    const { debt_reason, debt_due_date, ...paymentData } = createPaymentDto;
+    const key = this.debtKey(createPaymentDto);
+
+    const { payment, remaining } = await this.repo.sequelize.transaction(
+      async (transaction) => {
+        const { price, payments } = await this.loadDebtData(key, transaction);
+        const remaining = calcRemainingDebt(price, [...payments, paymentData]);
+        const promise =
+          remaining > 0
+            ? this.validatePromise(remaining, debt_reason, debt_due_date)
+            : null;
+
+        const payment = await this.repo.create(paymentData, { transaction });
+        await this.replacePromise(key, payment.id, promise, transaction);
+
+        return { payment, remaining };
+      },
+    );
 
     if (student.parent_chat_id) {
       this.notifyParent(student, payment).catch((err) =>
@@ -48,7 +80,84 @@ export class PaymentService {
       );
     }
 
-    return { message: 'Payment created successfully', payment };
+    return { message: 'Payment created successfully', payment, remaining };
+  }
+
+  private debtKey(data: DebtKey): DebtKey {
+    const { school_id, student_id, group_id, year, month } = data;
+    return { school_id, student_id, group_id, year, month };
+  }
+
+  private async loadDebtData(key: DebtKey, transaction: Transaction) {
+    const group = await this.repoGroup.findOne({
+      where: { id: key.group_id, school_id: key.school_id },
+      attributes: ['id', 'price'],
+      transaction,
+    });
+    if (!group) throw new BadRequestException('Guruh topilmadi');
+
+    const payments = await this.repo.findAll({
+      where: { ...key, status: { [Op.ne]: 'delete' } },
+      transaction,
+    });
+
+    return { price: group.price, payments };
+  }
+
+  /** To'lov to'liq bo'lmaganda sabab va muddatsiz qabul qilinmaydi. */
+  private validatePromise(
+    remaining: number,
+    reason?: string,
+    due_date?: string,
+  ) {
+    const reject = (code: string, message: string) => {
+      throw new BadRequestException({
+        statusCode: 400,
+        code,
+        message,
+        remaining,
+      });
+    };
+
+    reason = reason?.trim();
+    if (!reason || !due_date) {
+      reject(
+        'DEBT_PROMISE_REQUIRED',
+        `To'lov to'liq emas, ${remaining} so'm qoldi. Kam to'lash sababi va qolgan qismi qachon to'lanishini kiriting`,
+      );
+    }
+    if (!isValidDateOnly(due_date)) {
+      reject(
+        'DEBT_DUE_DATE_INVALID',
+        "To'lov muddati noto'g'ri, YYYY-MM-DD formatida kiriting",
+      );
+    }
+    if (due_date <= tashkentNow().date) {
+      reject(
+        'DEBT_DUE_DATE_INVALID',
+        "To'lov muddati ertangi kundan boshlab bo'lishi kerak",
+      );
+    }
+
+    return { reason, due_date };
+  }
+
+  private async replacePromise(
+    key: DebtKey,
+    payment_id: number,
+    promise: { reason: string; due_date: string } | null,
+    transaction: Transaction,
+  ) {
+    await this.repoPromise.update(
+      { status: 'closed' },
+      { where: { ...key, status: 'pending' }, transaction },
+    );
+    if (promise) {
+      await this.repoPromise.create(
+        { ...key, payment_id, ...promise },
+        { transaction },
+      );
+    }
   }
 
   private async notifyParent(
@@ -185,9 +294,54 @@ export class PaymentService {
   ) {
     const payment = await this.findOne(id, school_id);
 
-    await payment.update({
-      ...updatePaymentDto,
-      status: 'update',
+    const { debt_reason, debt_due_date, ...paymentData } = updatePaymentDto;
+    const oldKey = this.debtKey(payment);
+    const key = this.debtKey({ ...oldKey, ...paymentData, school_id });
+    const keyChanged = Object.keys(key).some((k) => key[k] !== oldKey[k]);
+
+    await this.repo.sequelize.transaction(async (transaction) => {
+      const { price, payments } = await this.loadDebtData(key, transaction);
+      const before = calcRemainingDebt(price, payments);
+      const remaining = calcRemainingDebt(price, [
+        ...payments.filter((p) => p.id !== id),
+        {
+          price: paymentData.price ?? payment.price,
+          discount: paymentData.discount ?? payment.discount,
+          discountSum: paymentData.discountSum ?? payment.discountSum,
+        },
+      ]);
+
+      if (keyChanged) {
+        await this.repoPromise.update(
+          { status: 'closed' },
+          { where: { payment_id: id, status: 'pending' }, transaction },
+        );
+      }
+
+      if (remaining <= 0) {
+        await this.replacePromise(key, id, null, transaction);
+      } else {
+        const hasPromise = await this.repoPromise.count({
+          where: { ...key, status: 'pending' },
+          transaction,
+        });
+        // Qarzni oshirmaydigan tahrir (masalan, to'lov turi) sabab so'ramaydi
+        const required = !hasPromise && (keyChanged || remaining > before);
+
+        if (required || debt_reason || debt_due_date) {
+          const promise = this.validatePromise(
+            remaining,
+            debt_reason,
+            debt_due_date,
+          );
+          await this.replacePromise(key, id, promise, transaction);
+        }
+      }
+
+      await payment.update(
+        { ...paymentData, status: 'update' },
+        { transaction },
+      );
     });
 
     return {
@@ -200,6 +354,10 @@ export class PaymentService {
     const payment = await this.findOne(id, school_id);
 
     await payment.update({ status: 'delete' });
+    await this.repoPromise.update(
+      { status: 'closed' },
+      { where: { payment_id: id, status: 'pending' } },
+    );
 
     return {
       message: 'Payment marked as deleted successfully',
@@ -1572,7 +1730,31 @@ export class PaymentService {
       }
 
       const totalDebtors = debtors.length;
-      const paginatedDebtors = debtors.slice(offset, offset + limit);
+      const pageDebtors = debtors.slice(offset, offset + limit);
+
+      const promises = await this.repoPromise.findAll({
+        where: {
+          school_id,
+          year,
+          month,
+          student_id: { [Op.in]: pageDebtors.map((d) => d.student_id) },
+          status: { [Op.ne]: 'closed' },
+        },
+        order: [['id', 'DESC']],
+      });
+      const paginatedDebtors = pageDebtors.map((debtor) => {
+        const promise = promises.find(
+          (p) =>
+            p.student_id === debtor.student_id &&
+            p.group_id === debtor.group_id,
+        );
+        return {
+          ...debtor,
+          debt_reason: promise?.reason ?? null,
+          debt_due_date: promise?.due_date ?? null,
+          debt_sms_status: promise?.status ?? null,
+        };
+      });
 
       return {
         status: 200,

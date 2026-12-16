@@ -5,7 +5,7 @@ import axios from 'axios';
 import * as FormData from 'form-data';
 import { Group } from 'src/group/models/group.model';
 import { Student } from 'src/student/models/student.model';
-import { sendSMS } from 'src/common/utils/senSMS';
+import { sendSMS, sendSMSOrThrow } from 'src/common/utils/senSMS';
 import {
   CreateSmsAttendanceDto,
   CreateSmsPaymentDto,
@@ -22,7 +22,7 @@ export class SmsService {
     private readonly configService: ConfigService,
   ) {}
 
-  private async getEskizToken(): Promise<string> {
+  async getEskizToken(): Promise<string> {
     try {
       const data = new FormData();
       data.append('email', this.configService.get('ESKIZ_EMAIL'));
@@ -40,6 +40,25 @@ export class SmsService {
       console.error('Eskiz token olishda xatolik:', error.message);
       throw new BadRequestException("SMS xizmati bilan bog'lanishda xatolik");
     }
+  }
+
+  /** Va'da qilingan to'lov kuni kelganda ota-onaga eslatma. */
+  async sendDebtReminder(
+    student: Student,
+    debt: number,
+    token: string,
+  ): Promise<void> {
+    let phone = (student.parents_phone_number || '').replace(/\D/g, '');
+    if (phone.length === 9) phone = `998${phone}`;
+    if (!phone) throw new Error('Ota-ona telefon raqami mavjud emas');
+
+    const amount = String(debt).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+    await sendSMSOrThrow(
+      phone,
+      `Hurmatli ota-ona, bugun ${student.full_name} uchun to'lov kuni. Qolgan summa: ${amount} so'm. Iltimos, to'lovni amalga oshiring. Sayimov Academy`,
+      `Bearer ${token}`,
+    );
   }
 
   async sendPayment(smsDto: CreateSmsPaymentDto) {

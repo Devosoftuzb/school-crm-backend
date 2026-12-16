@@ -9,14 +9,24 @@ import { Group } from 'src/group/models/group.model';
 import { Employee } from 'src/employee/models/employee.model';
 import { StatisticService } from 'src/statistic/statistic.service';
 import { StatisticModule } from 'src/statistic/statistic.module';
+import { SmsModule } from 'src/sms/sms.module';
+import { PaymentPromise } from './models/payment-promise.model';
+import { DebtReminderService } from './debt-reminder.service';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([Payment, Student, Group, Employee]),
+    SequelizeModule.forFeature([
+      Payment,
+      PaymentPromise,
+      Student,
+      Group,
+      Employee,
+    ]),
     JwtModule,
     StatisticModule,
+    SmsModule,
   ],
   controllers: [PaymentController],
-  providers: [PaymentService],
+  providers: [PaymentService, DebtReminderService],
 })
 export class PaymentModule {}
