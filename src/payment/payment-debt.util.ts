@@ -36,3 +36,26 @@ export function isValidDateOnly(value: string): boolean {
     !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
   );
 }
+
+const MONTHS = [
+  'Yanvar',
+  'Fevral',
+  'Mart',
+  'Aprel',
+  'May',
+  'Iyun',
+  'Iyul',
+  'Avgust',
+  'Sentabr',
+  'Oktabr',
+  'Noyabr',
+  'Dekabr',
+];
+
+export function formatMonth(month: string, year: string): string {
+  return `${MONTHS[Number(month) - 1] || month} ${year}`;
+}
+
+export function formatSum(amount: number): string {
+  return `${amount.toLocaleString('uz-UZ')} so'm`;
+}

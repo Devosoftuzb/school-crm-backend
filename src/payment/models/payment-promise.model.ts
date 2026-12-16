@@ -13,9 +13,9 @@ import { Payment } from './payment.model';
 
 /**
  * pending   — muddat kutilmoqda
- * sending   — SMS hozir yuborilmoqda
- * sent      — muddat kuni SMS yuborildi
- * failed    — SMS bir necha urinishdan keyin ham ketmadi
+ * sending   — eslatma hozir yuborilmoqda
+ * sent      — muddat kuni eslatma yuborildi (bot yoki SMS)
+ * failed    — eslatma bir necha urinishdan keyin ham ketmadi
  * closed    — qarz to'landi, yangi va'da yozildi yoki to'lov o'chirildi
  */
 export type PaymentPromiseStatus =

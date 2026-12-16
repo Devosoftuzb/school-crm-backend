@@ -4,14 +4,24 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
+import {
+  escapeHtml as esc,
+  sendTelegramOrThrow,
+} from 'src/common/utils/sendTelegram';
 import { Group } from 'src/group/models/group.model';
 import { SmsService } from 'src/sms/sms.service';
 import { Student } from 'src/student/models/student.model';
 import { Payment } from './models/payment.model';
 import { PaymentPromise } from './models/payment-promise.model';
-import { calcRemainingDebt, tashkentNow } from './payment-debt.util';
+import {
+  calcRemainingDebt,
+  formatMonth,
+  formatSum,
+  tashkentNow,
+} from './payment-debt.util';
 
 const CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const SMS_HOUR_START = 9;
@@ -30,6 +40,7 @@ export class DebtReminderService
     @InjectModel(PaymentPromise) private repoPromise: typeof PaymentPromise,
     @InjectModel(Payment) private repoPayment: typeof Payment,
     private readonly smsService: SmsService,
+    private readonly configService: ConfigService,
   ) {}
 
   onApplicationBootstrap() {
@@ -65,6 +76,7 @@ export class DebtReminderService
     if (!promises.length) return;
 
     let token: string;
+    let smsDown = false;
 
     for (const promise of promises) {
       const payments = await this.repoPayment.findAll({
@@ -83,10 +95,7 @@ export class DebtReminderService
         continue;
       }
 
-      // Token olinmasa urinish hisoblanmaydi, keyingi tekshiruvda qaytariladi
-      token ??= await this.smsService.getEskizToken();
-
-      // Bir nechta server ishlayotgan bo'lsa ham SMS faqat bir marta ketadi
+      // Bir nechta server ishlayotgan bo'lsa ham eslatma bir marta ketadi
       const [claimed] = await this.repoPromise.update(
         { status: 'sending' },
         { where: { id: promise.id, status: 'pending' } },
@@ -95,6 +104,24 @@ export class DebtReminderService
       // Xotiradagi holat bazadagi 'sending' bilan mos bo'lsin, aks holda
       // pastda 'pending'ga qaytarish o'zgarish deb hisoblanmaydi
       await promise.reload();
+
+      if (await this.sendViaBot(promise, debt)) {
+        await promise.update({ status: 'sent', sent_at: new Date() });
+        continue;
+      }
+
+      // Token olinmasa urinish hisoblanmaydi, keyingi tekshiruvda qaytariladi
+      if (!token && !smsDown) {
+        try {
+          token = await this.smsService.getEskizToken();
+        } catch {
+          smsDown = true;
+        }
+      }
+      if (!token) {
+        await promise.update({ status: 'pending' });
+        continue;
+      }
 
       try {
         await this.smsService.sendDebtReminder(promise.student, debt, token);
@@ -110,6 +137,38 @@ export class DebtReminderService
           `Qarz SMS ketmadi (student ${promise.student_id}, urinish ${attempts}): ${err.message}`,
         );
       }
+    }
+  }
+
+  /** Bot ulanmagan yoki xabar yetmagan bo'lsa false — SMS yuboriladi. */
+  private async sendViaBot(
+    promise: PaymentPromise,
+    debt: number,
+  ): Promise<boolean> {
+    const { student, group } = promise;
+    if (!student.parent_chat_id) return false;
+
+    const text =
+      `⏰ <b>Bugun to'lov kuni!</b>\n\n` +
+      `Hurmatli ota-ona, qolgan to'lovni bugun amalga oshirishingizni so'raymiz.\n\n` +
+      `👤 O'quvchi: <b>${esc(student.full_name)}</b>\n` +
+      `📚 Guruh: <b>${esc(group.name)}</b>\n` +
+      `📅 Oy: <b>${esc(formatMonth(promise.month, promise.year))}</b>\n` +
+      `💰 Qolgan summa: <b>${formatSum(debt)}</b>`;
+
+    try {
+      await sendTelegramOrThrow(
+        this.configService.get<string>('BOT_TOKEN'),
+        student.parent_chat_id,
+        text,
+      );
+      this.logger.log(`Qarz eslatmasi botdan ketdi: student ${student.id}`);
+      return true;
+    } catch (err) {
+      this.logger.warn(
+        `Qarz eslatmasi botdan ketmadi, SMS yuboriladi (student ${student.id}): ${err.message}`,
+      );
+      return false;
     }
   }
 }

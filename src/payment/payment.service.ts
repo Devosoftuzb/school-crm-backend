@@ -15,7 +15,13 @@ import { StatisticService } from 'src/statistic/statistic.service';
 import { ConfigService } from '@nestjs/config';
 import { PaymentPromise } from './models/payment-promise.model';
 import {
+  escapeHtml as esc,
+  sendTelegramOrThrow,
+} from 'src/common/utils/sendTelegram';
+import {
   calcRemainingDebt,
+  formatMonth,
+  formatSum as sum,
   isValidDateOnly,
   tashkentNow,
 } from './payment-debt.util';
@@ -58,8 +64,8 @@ export class PaymentService {
     const { debt_reason, debt_due_date, ...paymentData } = createPaymentDto;
     const key = this.debtKey(createPaymentDto);
 
-    const { payment, remaining } = await this.repo.sequelize.transaction(
-      async (transaction) => {
+    const { payment, remaining, due_date } =
+      await this.repo.sequelize.transaction(async (transaction) => {
         const { price, payments } = await this.loadDebtData(key, transaction);
         const remaining = calcRemainingDebt(price, [...payments, paymentData]);
         const promise =
@@ -70,13 +76,12 @@ export class PaymentService {
         const payment = await this.repo.create(paymentData, { transaction });
         await this.replacePromise(key, payment.id, promise, transaction);
 
-        return { payment, remaining };
-      },
-    );
+        return { payment, remaining, due_date: promise?.due_date };
+      });
 
     if (student.parent_chat_id) {
-      this.notifyParent(student, payment).catch((err) =>
-        console.error('Bot notify error:', err),
+      this.notifyParent(student, payment, remaining, due_date).catch((err) =>
+        console.error(`Bot notify error (student ${student.id}):`, err),
       );
     }
 
@@ -163,26 +168,9 @@ export class PaymentService {
   private async notifyParent(
     student: Student,
     payment: Payment,
+    remaining: number,
+    due_date?: string,
   ): Promise<void> {
-    const botToken = this.configService.get<string>('BOT_TOKEN');
-    const telegramApi = `https://api.telegram.org/bot${botToken}/sendMessage`;
-
-    const months = [
-      'Yanvar',
-      'Fevral',
-      'Mart',
-      'Aprel',
-      'May',
-      'Iyun',
-      'Iyul',
-      'Avgust',
-      'Sentabr',
-      'Oktabr',
-      'Noyabr',
-      'Dekabr',
-    ];
-    const monthName = months[Number(payment.month) - 1] || payment.month;
-
     const group = await this.repoGroup.findOne({
       where: { id: payment.group_id },
       attributes: ['name', 'price'],
@@ -216,13 +204,6 @@ export class PaymentService {
       discountText = `🎁 Chegirma: <b>${parts.join(' + ')}</b>\n`;
     }
 
-    const esc = (v: unknown) =>
-      String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    const sum = (n: number) => `${n.toLocaleString('uz-UZ')} so'm`;
-
     const text =
       `✅ <b>Farzandingiz to'lov qildi!</b>\n\n` +
       `📋 <b>To'lov tafsiloti:</b>\n\n` +
@@ -234,26 +215,19 @@ export class PaymentService {
         ? `💵 Chegirmadan keyin: <b>${sum(discountedPrice)}</b>\n`
         : '') +
       `💰 To'langan summa: <b>${sum(paidPrice)}</b>\n` +
-      `📅 Oy: <b>${esc(monthName)} ${esc(payment.year)}</b>\n` +
+      `📅 Oy: <b>${esc(formatMonth(payment.month, payment.year))}</b>\n` +
       `💳 To'lov turi: <b>${esc(payment.method)}</b>\n` +
+      (remaining > 0 ? `⏳ Qolgan summa: <b>${sum(remaining)}</b>\n` : '') +
+      (remaining > 0 && due_date
+        ? `📆 To'lash sanasi: <b>${due_date.split('-').reverse().join('.')}</b>\n`
+        : '') +
       (payment.description ? `📝 Izoh: ${esc(payment.description)}\n` : '');
 
-    const res = await fetch(telegramApi, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: student.parent_chat_id,
-        parse_mode: 'HTML',
-        text,
-      }),
-    });
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(
-        `Telegram ${res.status} (student ${student.id}): ${body}`,
-      );
-    }
+    await sendTelegramOrThrow(
+      this.configService.get<string>('BOT_TOKEN'),
+      student.parent_chat_id,
+      text,
+    );
   }
 
   async findOne(id: number, school_id: number) {
