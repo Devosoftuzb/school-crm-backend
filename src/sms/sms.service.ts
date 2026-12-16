@@ -11,6 +11,7 @@ import {
   CreateSmsPaymentDto,
 } from './dto/create-sm.dto';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
+import { studentPrice } from 'src/student_group/student-price.util';
 import { Payment } from 'src/payment/models/payment.model';
 import { Op } from 'sequelize';
 
@@ -93,8 +94,8 @@ export class SmsService {
       let currentMonth = String(date.getMonth() + 1).padStart(2, '0');
 
       const students = group.student
-        .map((sg) => sg.student)
-        .filter((student) => {
+        .filter((studentGroup) => {
+          const { student } = studentGroup;
           let totalPaid = 0;
           let totalDiscountPercent = 0;
           let totalDiscountSum = 0;
@@ -113,13 +114,15 @@ export class SmsService {
           }
 
           const priceAfterPercent = Math.round(
-            Number(group_price) * (1 - totalDiscountPercent / 100),
+            studentPrice(group_price, studentGroup) *
+              (1 - totalDiscountPercent / 100),
           );
 
           const finalPrice = Math.max(priceAfterPercent - totalDiscountSum, 0);
 
           return totalPaid < finalPrice;
-        });
+        })
+        .map((sg) => sg.student);
 
       if (students.length === 0) return;
 
@@ -180,8 +183,8 @@ export class SmsService {
       const currentMonth = String(date.getMonth() + 1).padStart(2, '0');
 
       const students = group.student
-        .map((sg) => sg.student)
-        .filter((student) => {
+        .filter((studentGroup) => {
+          const { student } = studentGroup;
           if (!student.parent_chat_id) return false;
 
           let totalPaid = 0;
@@ -200,12 +203,14 @@ export class SmsService {
           }
 
           const priceAfterPercent = Math.round(
-            Number(group_price) * (1 - totalDiscountPercent / 100),
+            studentPrice(group_price, studentGroup) *
+              (1 - totalDiscountPercent / 100),
           );
           const finalPrice = Math.max(priceAfterPercent - totalDiscountSum, 0);
 
           return totalPaid < finalPrice;
-        });
+        })
+        .map((sg) => sg.student);
 
       if (students.length === 0) {
         return { message: "Barcha o'quvchilar to'lagan", count: 0 };

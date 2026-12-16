@@ -3,9 +3,11 @@ import {
   IsBoolean,
   IsInt,
   IsNotEmpty,
-  IsPhoneNumber,
+  IsOptional,
   IsString,
   Matches,
+  Max,
+  Min,
 } from 'class-validator';
 
 export class CreateStudentDto {
@@ -51,4 +53,15 @@ export class CreateStudentDto {
   @IsNotEmpty()
   @IsInt()
   group_id: number;
+
+  @ApiProperty({
+    example: 400000,
+    required: false,
+    description: 'Individual narx, berilmasa guruh narxi',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000_000)
+  price?: number;
 }

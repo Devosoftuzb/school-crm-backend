@@ -8,6 +8,7 @@ import { School } from 'src/school/models/school.model';
 import { Op, fn, col, Sequelize } from 'sequelize';
 import { PaymentMethod } from 'src/payment_method/models/payment_method.model';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
+import { studentPrice } from 'src/student_group/student-price.util';
 import { EmployeeGroup } from 'src/employee_group/models/employee_group.model';
 import { Cost } from 'src/cost/model/cost.model';
 import { Salary } from 'src/salary/models/salary.model';
@@ -491,7 +492,7 @@ export class StatisticService {
         include: [
           {
             model: StudentGroup,
-            attributes: ['group_id', 'createdAt'],
+            attributes: ['group_id', 'price', 'createdAt'],
             include: [
               {
                 model: Group,
@@ -527,7 +528,7 @@ export class StatisticService {
         for (const studentGroup of student.group) {
           const group = studentGroup.group;
           const groupId = group.id;
-          const groupPrice = Number(group.price);
+          const groupPrice = studentPrice(group.price, studentGroup);
 
           const joinedDate = new Date(studentGroup.createdAt);
           const checkDate = new Date(`${currentYear}-${month}-01`);
@@ -568,12 +569,13 @@ export class StatisticService {
             0,
           );
 
-          if (remainingDebt === groupPrice) {
-            noPayment++;
-          } else if (remainingDebt > 0) {
-            halfPayment++;
-          } else {
+          // Narxi 0 bo'lgan o'quvchi ham to'lagan hisoblanadi
+          if (remainingDebt === 0) {
             fullPayment++;
+          } else if (remainingDebt === groupPrice) {
+            noPayment++;
+          } else {
+            halfPayment++;
           }
         }
       }
@@ -696,12 +698,13 @@ export class StatisticService {
         where: {
           group_id: { [Op.in]: groupIds },
         },
-        attributes: ['student_id', 'group_id'],
+        attributes: ['student_id', 'group_id', 'price'],
       });
 
       const studentGroupMap = studentGroups.map((sg) => ({
         student_id: sg.student_id,
         group_id: sg.group_id,
+        price: sg.price,
       }));
 
       const studentIds = [...new Set(studentGroups.map((sg) => sg.student_id))];
@@ -751,7 +754,7 @@ export class StatisticService {
 
         for (const sg of studentGroupsForThisStudent) {
           const groupId = sg.group_id;
-          const groupPrice = groupPriceMap[groupId] || 0;
+          const groupPrice = studentPrice(groupPriceMap[groupId], sg);
 
           const payments = student.payment.filter(
             (p) => p.group_id === groupId,
@@ -778,12 +781,13 @@ export class StatisticService {
             0,
           );
 
-          if (remainingDebt === groupPrice) {
-            noPayment++;
-          } else if (remainingDebt > 0) {
-            halfPayment++;
-          } else {
+          // Narxi 0 bo'lgan o'quvchi ham to'lagan hisoblanadi
+          if (remainingDebt === 0) {
             fullPayment++;
+          } else if (remainingDebt === groupPrice) {
+            noPayment++;
+          } else {
+            halfPayment++;
           }
         }
       }

@@ -9,6 +9,7 @@ import {
   UseGuards,
   Query,
   Put,
+  Req,
   Version,
 } from '@nestjs/common';
 import { StudentService } from './student.service';
@@ -31,7 +32,9 @@ export class StudentController {
   @ApiOperation({ summary: 'Student create' })
   @Roles('superadmin', 'admin', 'owner', 'administrator', 'teacher')
   @Post()
-  create(@Body() createStudentDto: CreateStudentDto) {
+  create(@Body() createStudentDto: CreateStudentDto, @Req() req) {
+    // Individual narxni faqat rahbariyat belgilaydi
+    if (req.user.role.includes('teacher')) delete createStudentDto.price;
     return this.studentService.create(createStudentDto);
   }
 

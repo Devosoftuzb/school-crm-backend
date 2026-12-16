@@ -9,6 +9,10 @@ import { Employee } from 'src/employee/models/employee.model';
 import { Op, Transaction, literal } from 'sequelize';
 import { EmployeeGroup } from 'src/employee_group/models/employee_group.model';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
+import {
+  STUDENT_PRICE_SQL,
+  studentPrice,
+} from 'src/student_group/student-price.util';
 import * as XLSX from 'xlsx';
 import { Response } from 'express';
 import { StatisticService } from 'src/statistic/statistic.service';
@@ -42,6 +46,8 @@ export class PaymentService {
     @InjectModel(Group) private repoGroup: typeof Group,
     @InjectModel(Employee) private repoEmployee: typeof Employee,
     @InjectModel(PaymentPromise) private repoPromise: typeof PaymentPromise,
+    @InjectModel(StudentGroup)
+    private repoStudentGroup: typeof StudentGroup,
     private statistic: StatisticService,
     private readonly configService: ConfigService,
   ) {}
@@ -64,7 +70,7 @@ export class PaymentService {
     const { debt_reason, debt_due_date, ...paymentData } = createPaymentDto;
     const key = this.debtKey(createPaymentDto);
 
-    const { payment, remaining, due_date } =
+    const { payment, price, remaining, due_date } =
       await this.repo.sequelize.transaction(async (transaction) => {
         const { price, payments } = await this.loadDebtData(key, transaction);
         const remaining = calcRemainingDebt(price, [...payments, paymentData]);
@@ -76,12 +82,13 @@ export class PaymentService {
         const payment = await this.repo.create(paymentData, { transaction });
         await this.replacePromise(key, payment.id, promise, transaction);
 
-        return { payment, remaining, due_date: promise?.due_date };
+        return { payment, price, remaining, due_date: promise?.due_date };
       });
 
     if (student.parent_chat_id) {
-      this.notifyParent(student, payment, remaining, due_date).catch((err) =>
-        console.error(`Bot notify error (student ${student.id}):`, err),
+      this.notifyParent(student, payment, price, remaining, due_date).catch(
+        (err) =>
+          console.error(`Bot notify error (student ${student.id}):`, err),
       );
     }
 
@@ -106,7 +113,38 @@ export class PaymentService {
       transaction,
     });
 
-    return { price: group.price, payments };
+    const studentGroup = await this.repoStudentGroup.findOne({
+      where: { student_id: key.student_id, group_id: key.group_id },
+      attributes: ['price'],
+      transaction,
+    });
+
+    return { price: studentPrice(group.price, studentGroup), payments };
+  }
+
+  /** To'lovlar ro'yxati uchun: har bir to'lovning o'quvchiga tegishli narxi. */
+  private async studentPriceResolver(payments: Payment[]) {
+    const studentGroups = await this.repoStudentGroup.findAll({
+      where: {
+        student_id: {
+          [Op.in]: [...new Set(payments.map((p) => p.student_id))].filter(
+            Boolean,
+          ),
+        },
+        price: { [Op.ne]: null },
+      },
+      attributes: ['student_id', 'group_id', 'price'],
+    });
+
+    const custom = new Map(
+      studentGroups.map((sg) => [`${sg.student_id}:${sg.group_id}`, sg]),
+    );
+
+    return (payment: Payment) =>
+      studentPrice(
+        payment.group?.price,
+        custom.get(`${payment.student_id}:${payment.group?.id}`),
+      );
   }
 
   /** To'lov to'liq bo'lmaganda sabab va muddatsiz qabul qilinmaydi. */
@@ -168,15 +206,15 @@ export class PaymentService {
   private async notifyParent(
     student: Student,
     payment: Payment,
+    groupPrice: number,
     remaining: number,
     due_date?: string,
   ): Promise<void> {
     const group = await this.repoGroup.findOne({
       where: { id: payment.group_id },
-      attributes: ['name', 'price'],
+      attributes: ['name'],
     });
 
-    const groupPrice = Number(group?.price || 0);
     const paidPrice = Number(payment.price);
 
     let discountedPrice = groupPrice;
@@ -209,7 +247,7 @@ export class PaymentService {
       `📋 <b>To'lov tafsiloti:</b>\n\n` +
       `👤 O'quvchi: <b>${esc(student.full_name)}</b>\n` +
       (group ? `📚 Guruh: <b>${esc(group.name)}</b>\n` : '') +
-      `🏷 Guruh narxi: <b>${sum(groupPrice)}</b>\n` +
+      `🏷 Kurs narxi: <b>${sum(groupPrice)}</b>\n` +
       discountText +
       (discountText
         ? `💵 Chegirmadan keyin: <b>${sum(discountedPrice)}</b>\n`
@@ -259,6 +297,13 @@ export class PaymentService {
     }
 
     return payment;
+  }
+
+  async findOneWithPrice(id: number, school_id: number): Promise<object> {
+    const payment = await this.findOne(id, school_id);
+    const priceOf = await this.studentPriceResolver([payment]);
+
+    return { ...payment.toJSON(), group_price: priceOf(payment) };
   }
 
   async update(
@@ -350,7 +395,7 @@ export class PaymentService {
         {
           model: StudentGroup,
           where: { group_id },
-          attributes: ['id'],
+          attributes: ['id', 'price'],
           include: [
             {
               model: Group,
@@ -379,7 +424,10 @@ export class PaymentService {
     });
 
     const result = students.map((student) => {
-      const groupPrice = Number(student.group[0].group.price);
+      const groupPrice = studentPrice(
+        student.group[0].group.price,
+        student.group[0],
+      );
 
       const groupPayments = student.payment || [];
       let discountedPrice = groupPrice;
@@ -413,7 +461,7 @@ export class PaymentService {
         student_name: student.full_name,
         group_id: student.group[0].group.id,
         group_name: student.group[0].group.name,
-        group_price: student.group[0].group.price,
+        group_price: groupPrice,
         group_start_date: student.group[0].group.start_date,
         teacher_name: student.group[0].group.employee[0].employee.full_name,
         debt,
@@ -463,7 +511,7 @@ export class PaymentService {
     const result = students.flatMap((student) => {
       return student.group.map((studentGroup) => {
         const group = studentGroup.group;
-        const groupPrice = Number(group.price);
+        const groupPrice = studentPrice(group.price, studentGroup);
 
         const groupPayments = (student.payment || []).filter(
           (p) => p.group_id === group.id,
@@ -499,7 +547,7 @@ export class PaymentService {
           student_name: student.full_name,
           group_id: group.id,
           group_name: group.name,
-          group_price: group.price,
+          group_price: groupPrice,
           group_start_date: group.start_date,
           teacher_name: group.employee[0].employee.full_name,
           debt,
@@ -516,6 +564,7 @@ export class PaymentService {
         where: { school_id, status: { [Op.ne]: 'delete' } },
         attributes: [
           'id',
+          'student_id',
           'method',
           'price',
           'discount',
@@ -573,6 +622,7 @@ export class PaymentService {
         teacherMap.set(group.id, teacherName);
       });
 
+      const priceOf = await this.studentPriceResolver(allUsers);
       const excelData: any[] = [];
 
       for (const user of allUsers) {
@@ -588,8 +638,7 @@ export class PaymentService {
             user.student?.full_name || "O'chirilgan o'quvchi",
           "O'qituvchi (F . I . O)": teacher_name,
           'Guruh nomi': user.group?.name || 'N/A',
-          'Guruh narxi':
-            Number(user.group?.price || 0).toLocaleString('uz-UZ') + " so'm",
+          'Guruh narxi': priceOf(user).toLocaleString('uz-UZ') + " so'm",
           "To'lov turi": user.method,
           "To'langan summa": Number(user.price),
           'Chegirma (%)': user.discount + ' %',
@@ -705,6 +754,7 @@ export class PaymentService {
         where: whereCondition,
         attributes: [
           'id',
+          'student_id',
           'method',
           'price',
           'discount',
@@ -732,6 +782,7 @@ export class PaymentService {
         throw new BadRequestException("Ma'lumotlar topilmadi");
       }
 
+      const priceOf = await this.studentPriceResolver(allUsers);
       const excelData: any[] = [];
 
       const uniqueGroupIds = [
@@ -778,8 +829,7 @@ export class PaymentService {
             : "O'chirilgan o'quvchi",
           "O'qituvchi (F . I . O)": teacher_name,
           'Guruh nomi': user.group?.name || 'N/A',
-          'Guruh narxi':
-            Number(user.group?.price || 0).toLocaleString('uz-UZ') + " so'm",
+          'Guruh narxi': priceOf(user).toLocaleString('uz-UZ') + " so'm",
           "To'lov turi": user.method,
           "To'langan summa": user.price,
           'Chegirma (%)': user.discount + ' %',
@@ -950,6 +1000,7 @@ export class PaymentService {
         where: whereCondition,
         attributes: [
           'id',
+          'student_id',
           'method',
           'price',
           'discount',
@@ -976,6 +1027,7 @@ export class PaymentService {
           'Nomaʼlum'
         : 'Nomaʼlum';
 
+      const priceOf = await this.studentPriceResolver(allUsers);
       const excelData: any[] = [];
 
       for (const user of allUsers) {
@@ -987,8 +1039,7 @@ export class PaymentService {
             user.student?.full_name || "O'chirilgan o'quvchi",
           "O'qituvchi (F . I . O)": teacherName,
           'Guruh nomi': user.group?.name || 'N/A',
-          'Guruh narxi':
-            Number(user.group?.price || 0).toLocaleString('uz-UZ') + " so'm",
+          'Guruh narxi': priceOf(user).toLocaleString('uz-UZ') + " so'm",
           "To'lov turi": user.method,
           "To'langan summa": user.price,
           'Chegirma (%)': user.discount + ' %',
@@ -1088,7 +1139,7 @@ export class PaymentService {
           {
             model: StudentGroup,
             where: group_id ? { group_id } : {},
-            attributes: ['group_id', 'createdAt'],
+            attributes: ['group_id', 'price', 'createdAt'],
             include: [
               {
                 model: Group,
@@ -1128,7 +1179,7 @@ export class PaymentService {
       for (const student of allStudents) {
         for (const studentGroup of student.group) {
           const group = studentGroup.group;
-          const groupPrice = Number(group.price);
+          const groupPrice = studentPrice(group.price, studentGroup);
           const groupId = group.id;
 
           const joinedDate = new Date(studentGroup.createdAt);
@@ -1362,14 +1413,14 @@ export class PaymentService {
         whereClause.discountSum = 0;
         groupInclude.required = true;
         groupInclude.on = literal(
-          `"Payment"."group_id" = "group"."id" AND "Payment"."price" = CAST("group"."price" AS INTEGER)`,
+          `"Payment"."group_id" = "group"."id" AND "Payment"."price" = ${STUDENT_PRICE_SQL}`,
         );
       } else if (status === 'halfPayment') {
         whereClause.discount = 0;
         whereClause.discountSum = 0;
         groupInclude.required = true;
         groupInclude.on = literal(
-          `"Payment"."group_id" = "group"."id" AND "Payment"."price" != CAST("group"."price" AS INTEGER)`,
+          `"Payment"."group_id" = "group"."id" AND "Payment"."price" != ${STUDENT_PRICE_SQL}`,
         );
       } else if (status === 'discount') {
         whereClause[Op.or] = [
@@ -1401,7 +1452,7 @@ export class PaymentService {
         attributes: ['id', 'name', 'price'],
         required: true,
         on: literal(
-          `"Payment"."group_id" = "group"."id" AND "Payment"."price" = CAST("group"."price" AS INTEGER)`,
+          `"Payment"."group_id" = "group"."id" AND "Payment"."price" = ${STUDENT_PRICE_SQL}`,
         ),
       };
 
@@ -1410,7 +1461,7 @@ export class PaymentService {
         attributes: ['id', 'name', 'price'],
         required: true,
         on: literal(
-          `"Payment"."group_id" = "group"."id" AND "Payment"."price" != CAST("group"."price" AS INTEGER) AND "Payment"."price" > 0`,
+          `"Payment"."group_id" = "group"."id" AND "Payment"."price" != ${STUDENT_PRICE_SQL} AND "Payment"."price" > 0`,
         ),
       };
 
@@ -1450,6 +1501,7 @@ export class PaymentService {
         where: whereClause,
         attributes: [
           'id',
+          'student_id',
           'method',
           'price',
           'discount',
@@ -1470,6 +1522,7 @@ export class PaymentService {
       const total_pages = Math.ceil(total_count / limit);
 
       let total_sum = 0;
+      const priceOf = await this.studentPriceResolver(allUsers);
       const allProduct = await Promise.all(
         allUsers.map(async (user) => {
           if (!user.group || !user.group.id) return null;
@@ -1497,7 +1550,7 @@ export class PaymentService {
             student_name: user.student?.full_name || "O'chirilgan o'quvchi",
             teacher_name,
             group_name: user.group.name,
-            group_price: user.group.price,
+            group_price: priceOf(user),
             method: user.method,
             price: user.price,
             discount: user.discount,
@@ -1576,7 +1629,7 @@ export class PaymentService {
         if (!group) throw new BadRequestException('Guruh topilmadi');
 
         for (const sg of group.student) {
-          students.push({ student: sg.student, group });
+          students.push({ student: sg.student, group, studentGroup: sg });
         }
       } else if (employee_id) {
         // Employee bo'yicha
@@ -1608,7 +1661,11 @@ export class PaymentService {
                 },
               ],
             },
-            { model: Payment, where: { year, month }, required: false },
+            {
+              model: Payment,
+              where: { year, month, status: { [Op.ne]: 'delete' } },
+              required: false,
+            },
           ],
         });
 
@@ -1655,7 +1712,7 @@ export class PaymentService {
         const group = entry.group;
         const studentGroup = entry.studentGroup;
 
-        const groupPrice = Number(group.price);
+        const groupPrice = studentPrice(group.price, studentGroup);
         const teacher = group.employee?.[0]?.employee;
         const teacherName = teacher ? teacher.full_name : 'Noma’lum o‘qituvchi';
 

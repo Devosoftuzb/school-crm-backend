@@ -202,7 +202,7 @@ export class GroupService {
         },
         {
           model: StudentGroup,
-          attributes: ['id', 'createdAt'],
+          attributes: ['id', 'price', 'createdAt'],
           include: [
             { model: Student, attributes: ['id', 'full_name', 'phone_number'] },
           ],
@@ -221,7 +221,23 @@ export class GroupService {
 
   async update(school_id: number, id: number, updateGroupDto: UpdateGroupDto) {
     const group = await this.findOne(school_id, id);
-    await group.update(updateGroupDto);
+    const { price_mode, ...groupData } = updateGroupDto;
+    const oldPrice = Number(group.price);
+
+    // price = null bo'lgan o'quvchi guruh narxiga ergashadi
+    await this.repo.sequelize.transaction(async (transaction) => {
+      await group.update(groupData, { transaction });
+      await this.studentGroupRepo.update(
+        { price: null },
+        {
+          where:
+            price_mode === 'all'
+              ? { group_id: id }
+              : { group_id: id, price: oldPrice },
+          transaction,
+        },
+      );
+    });
 
     return {
       message: 'Group updated successfully',

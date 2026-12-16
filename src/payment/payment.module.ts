@@ -10,6 +10,7 @@ import { Employee } from 'src/employee/models/employee.model';
 import { StatisticService } from 'src/statistic/statistic.service';
 import { StatisticModule } from 'src/statistic/statistic.module';
 import { SmsModule } from 'src/sms/sms.module';
+import { StudentGroup } from 'src/student_group/models/student_group.model';
 import { PaymentPromise } from './models/payment-promise.model';
 import { DebtReminderService } from './debt-reminder.service';
 
@@ -21,6 +22,7 @@ import { DebtReminderService } from './debt-reminder.service';
       Student,
       Group,
       Employee,
+      StudentGroup,
     ]),
     JwtModule,
     StatisticModule,

@@ -14,6 +14,8 @@ import {
 import { Group } from 'src/group/models/group.model';
 import { SmsService } from 'src/sms/sms.service';
 import { Student } from 'src/student/models/student.model';
+import { StudentGroup } from 'src/student_group/models/student_group.model';
+import { studentPrice } from 'src/student_group/student-price.util';
 import { Payment } from './models/payment.model';
 import { PaymentPromise } from './models/payment-promise.model';
 import {
@@ -39,6 +41,8 @@ export class DebtReminderService
   constructor(
     @InjectModel(PaymentPromise) private repoPromise: typeof PaymentPromise,
     @InjectModel(Payment) private repoPayment: typeof Payment,
+    @InjectModel(StudentGroup)
+    private repoStudentGroup: typeof StudentGroup,
     private readonly smsService: SmsService,
     private readonly configService: ConfigService,
   ) {}
@@ -88,7 +92,14 @@ export class DebtReminderService
           status: { [Op.ne]: 'delete' },
         },
       });
-      const debt = calcRemainingDebt(promise.group.price, payments);
+      const studentGroup = await this.repoStudentGroup.findOne({
+        where: { student_id: promise.student_id, group_id: promise.group_id },
+        attributes: ['price'],
+      });
+      const debt = calcRemainingDebt(
+        studentPrice(promise.group.price, studentGroup),
+        payments,
+      );
 
       if (debt <= 0) {
         await promise.update({ status: 'closed' });

@@ -22,10 +22,12 @@ export class StudentService {
   ) {}
 
   async create(createStudentDto: CreateStudentDto) {
-    const student = await this.repo.create(createStudentDto);
+    const { price, ...studentData } = createStudentDto;
+    const student = await this.repo.create(studentData);
     await this.repoStudentGroup.create({
       student_id: student.id,
       group_id: createStudentDto.group_id,
+      price: price ?? null,
     });
     return {
       message: 'Student created successfully',
@@ -203,7 +205,7 @@ export class StudentService {
         {
           model: StudentGroup,
           required: false,
-          attributes: ['id', 'createdAt'],
+          attributes: ['id', 'price', 'createdAt'],
           include: [
             {
               model: Group,
@@ -224,7 +226,14 @@ export class StudentService {
           model: Payment,
           required: false,
           where: { status: { [Op.ne]: 'delete' } },
-          attributes: ['id', 'method', 'price', 'month', 'createdAt'],
+          attributes: [
+            'id',
+            'group_id',
+            'method',
+            'price',
+            'month',
+            'createdAt',
+          ],
           include: [{ model: Group, attributes: ['id', 'name', 'price'] }],
         },
       ],
@@ -249,6 +258,14 @@ export class StudentService {
         'phone_number',
         'parents_full_name',
         'parents_phone_number',
+      ],
+      include: [
+        {
+          model: StudentGroup,
+          required: false,
+          attributes: ['id', 'price'],
+          include: [{ model: Group, attributes: ['id', 'name', 'price'] }],
+        },
       ],
     });
 

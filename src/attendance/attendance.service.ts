@@ -6,6 +6,7 @@ import { Attendance } from './models/attendance.model';
 import { Student } from 'src/student/models/student.model';
 import { Op } from 'sequelize';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
+import { studentPrice } from 'src/student_group/student-price.util';
 import { Group } from 'src/group/models/group.model';
 import { Payment } from 'src/payment/models/payment.model';
 import * as XLSX from 'xlsx';
@@ -92,7 +93,7 @@ export class AttendanceService {
         {
           model: StudentGroup,
           where: { group_id },
-          attributes: ['id'],
+          attributes: ['id', 'price'],
           include: [{ model: Group, attributes: ['id', 'price'] }],
         },
         {
@@ -124,7 +125,10 @@ export class AttendanceService {
     const method = hasAttendance ? 'put' : 'post';
 
     const result = students.map((student) => {
-      const groupPrice = Number(student.group[0].group.price);
+      const groupPrice = studentPrice(
+        student.group[0].group.price,
+        student.group[0],
+      );
 
       const paymentHistory = student.payment || [];
       let discountedPrice = groupPrice;

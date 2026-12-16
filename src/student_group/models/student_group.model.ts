@@ -12,6 +12,7 @@ import { Student } from 'src/student/models/student.model';
 interface StudentGroupAttr {
   student_id: number;
   group_id: number;
+  price?: number | null;
 }
 
 @Table({ tableName: 'student_group' })
@@ -48,4 +49,11 @@ export class StudentGroup extends Model<StudentGroup, StudentGroupAttr> {
     onDelete: 'CASCADE',
   })
   group: Group;
+
+  /** O'quvchining individual narxi. null bo'lsa guruh narxi amal qiladi. */
+  @Column({
+    type: DataType.INTEGER,
+    allowNull: true,
+  })
+  price: number | null;
 }

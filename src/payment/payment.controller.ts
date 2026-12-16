@@ -156,7 +156,7 @@ export class PaymentController {
   @Roles('owner', 'administrator')
   @Get(':school_id/:id')
   findOne(@Param('id') id: string, @Param('school_id') school_id: string) {
-    return this.paymentService.findOne(+id, +school_id);
+    return this.paymentService.findOneWithPrice(+id, +school_id);
   }
 
   @Version('1')
