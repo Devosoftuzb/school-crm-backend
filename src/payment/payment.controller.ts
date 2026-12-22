@@ -8,12 +8,14 @@ import {
   Delete,
   UseGuards,
   Query,
+  Req,
   Put,
   Version,
   Res,
   BadRequestException,
 } from '@nestjs/common';
 import { PaymentService } from './payment.service';
+import { DebtorReportService, DebtorType } from './debtor-report.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -29,7 +31,10 @@ import { ExcelTeacherHistoryDto } from './dto/excel-teacher-history.dto';
 @UseGuards(RolesGuard, JwtAuthGuard)
 @ApiBearerAuth('access-token')
 export class PaymentController {
-  constructor(private readonly paymentService: PaymentService) {}
+  constructor(
+    private readonly paymentService: PaymentService,
+    private readonly debtorReport: DebtorReportService,
+  ) {}
 
   @Version('1')
   @ApiOperation({ summary: 'Payment create' })
@@ -69,6 +74,46 @@ export class PaymentController {
     );
 
     return response;
+  }
+
+  @Version('1')
+  @ApiOperation({
+    summary:
+      "Qarzdorlar bo'limi: all - qarzdorlar, partial - qisman to'laganlar, due - to'lov sanasi kelganlar",
+  })
+  @ApiBearerAuth('access-token')
+  @Roles('owner', 'administrator', 'teacher')
+  @UseGuards(RolesGuard, JwtAuthGuard)
+  @Get('debtors')
+  getDebtorReport(
+    @Req() req,
+    @Query('school_id') school_id: string,
+    @Query('type') type: DebtorType = 'all',
+    @Query('year') year: string,
+    @Query('month') month: string,
+    @Query('group_id') group_id?: string,
+    @Query('employee_id') employee_id?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('export') exportAll?: string,
+  ) {
+    if (!school_id) throw new BadRequestException('school_id majburiy');
+    // O'qituvchi faqat o'z guruhlarini ko'radi
+    const teacherId = req.user.role.includes('teacher') ? req.user.id : null;
+
+    return this.debtorReport.report({
+      school_id: Number(school_id),
+      type,
+      year,
+      month: month?.padStart(2, '0'),
+      group_id: group_id ? Number(group_id) : undefined,
+      employee_id: teacherId ?? (employee_id ? Number(employee_id) : undefined),
+      search,
+      page: Number(page) || 1,
+      limit: Number(limit) || 15,
+      export: exportAll === 'true',
+    });
   }
 
   @Version('2')

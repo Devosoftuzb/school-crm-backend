@@ -13,6 +13,7 @@ import { SmsModule } from 'src/sms/sms.module';
 import { StudentGroup } from 'src/student_group/models/student_group.model';
 import { PaymentPromise } from './models/payment-promise.model';
 import { DebtReminderService } from './debt-reminder.service';
+import { DebtorReportService } from './debtor-report.service';
 
 @Module({
   imports: [
@@ -29,6 +30,6 @@ import { DebtReminderService } from './debt-reminder.service';
     SmsModule,
   ],
   controllers: [PaymentController],
-  providers: [PaymentService, DebtReminderService],
+  providers: [PaymentService, DebtReminderService, DebtorReportService],
 })
 export class PaymentModule {}
